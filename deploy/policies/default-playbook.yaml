@@ -1,0 +1,49 @@
+# Default playbook.
+#
+# Rules are evaluated top to bottom. The first rule that matches the diagnosis
+# wins. Place specific rules above generic ones.
+#
+# Fields:
+#   name            - human-readable identifier used in audit logs
+#   category        - diagnosis category to match; "*" matches any
+#   min_severity    - one of: low, medium, high, critical
+#   min_confidence  - 0.0..1.0; diagnoses below this confidence are skipped
+#   mode            - auto | manual | ignore
+#   allowed_kinds   - action kinds the rule will commit to, in rank order
+#   blocked_kinds   - action kinds the rule will never pick
+
+rules:
+  - name: "auto-quarantine-exfiltration"
+    category: "exfiltration"
+    min_severity: "high"
+    min_confidence: 0.8
+    mode: "auto"
+    allowed_kinds: ["quarantine-pod"]
+
+  - name: "manual-approve-deletion"
+    category: "abuse"
+    min_severity: "critical"
+    min_confidence: 0.85
+    mode: "manual"          # human must approve pod deletion
+    allowed_kinds: ["delete-pod", "quarantine-pod"]
+
+  - name: "auto-rollback-vulnerable"
+    category: "vulnerability"
+    min_severity: "high"
+    min_confidence: 0.75
+    mode: "auto"
+    allowed_kinds: ["rollback-deployment"]
+
+  - name: "alert-only-misconfig"
+    category: "misconfig"
+    min_severity: "low"
+    min_confidence: 0.4
+    mode: "auto"
+    allowed_kinds: ["alert"]
+
+  - name: "alert-unclassified"
+    category: "*"
+    min_severity: "low"
+    min_confidence: 0.3
+    mode: "auto"
+    allowed_kinds: ["alert"]

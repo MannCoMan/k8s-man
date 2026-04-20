@@ -1,0 +1,106 @@
+# Default values for k8s-mas.
+#
+# Override with --set or with a values file.
+
+image:
+  registry: k8s-mas
+  tag: dev
+  pullPolicy: IfNotPresent
+
+# Every agent accepts the same set of settings, passed through env vars
+# (see internal/config/config.go). The chart splices them into each
+# Deployment as a ConfigMap-backed env block.
+config:
+  nats_url: "nats://nats.mas-system:4222"
+  log_level: "info"
+  metrics_addr: ":9090"
+  supervisor_addr: ":8080"
+  runtime_sink_addr: ":8081"
+  correlation_window: "30s"
+  playbook_path: "/etc/k8s-mas/playbook.yaml"
+  in_cluster: true
+  dry_run: false
+
+# Per-agent replica counts and resource requests.
+agents:
+  supervisor:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+  observer:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+  correlator:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits:   { cpu: 300m, memory: 128Mi }
+  diagnostician:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits:   { cpu: 300m, memory: 128Mi }
+  policyAgent:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits:   { cpu: 300m, memory: 128Mi }
+  executor:
+    replicas: 1
+    resources:
+      requests: { cpu: 50m, memory: 64Mi }
+      limits:   { cpu: 500m, memory: 256Mi }
+
+# The bundled NATS server. Set enabled=false if you bring your own.
+nats:
+  enabled: true
+  image: "nats:2.10-alpine"
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits:   { cpu: 500m, memory: 256Mi }
+
+# Default playbook shipped as a ConfigMap. Replace with your own rules.
+playbook: |
+  rules:
+    - name: "auto-quarantine-exfiltration"
+      category: "exfiltration"
+      min_severity: "high"
+      min_confidence: 0.8
+      mode: "auto"
+      allowed_kinds: ["quarantine-pod"]
+    - name: "manual-approve-deletion"
+      category: "abuse"
+      min_severity: "critical"
+      min_confidence: 0.85
+      mode: "manual"
+      allowed_kinds: ["delete-pod", "quarantine-pod"]
+    - name: "auto-rollback-vulnerable"
+      category: "vulnerability"
+      min_severity: "high"
+      min_confidence: 0.75
+      mode: "auto"
+      allowed_kinds: ["rollback-deployment"]
+    - name: "alert-only-misconfig"
+      category: "misconfig"
+      min_severity: "low"
+      min_confidence: 0.4
+      mode: "auto"
+      allowed_kinds: ["alert"]
+    - name: "alert-unclassified"
+      category: "*"
+      min_severity: "low"
+      min_confidence: 0.3
+      mode: "auto"
+      allowed_kinds: ["alert"]
+
+# RBAC for the executor — by default it gets the permissions it needs to
+# delete pods, cordon nodes, manage NetworkPolicies, and patch Deployments.
+rbac:
+  create: true
+
+service:
+  supervisorPort: 8080
+  runtimeSinkPort: 8081

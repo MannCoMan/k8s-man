@@ -1,0 +1,51 @@
+# Scenario 3: privilege escalation attempt.
+#
+# A pod with a loose SecurityContext that tries to invoke setuid-style calls.
+# Falco's "Non sudo setuid" rule fires and posts to the runtime sink; the
+# diagnostician classifies the incident as "abuse"/critical, and the
+# "manual-approve-deletion" rule surfaces a delete-pod candidate for human
+# approval on the dashboard.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mas-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: privesc-app
+  namespace: mas-demo
+  labels:
+    app: privesc-app
+    mas.mirea.ru/scenario: "3"
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: privesc-app }
+  template:
+    metadata:
+      labels:
+        app: privesc-app
+        mas.mirea.ru/scenario: "3"
+    spec:
+      containers:
+        - name: app
+          image: alpine:3.19
+          securityContext:
+            # Deliberately loose so the pod can attempt the escalation.
+            # This is exactly the configuration the system should catch.
+            allowPrivilegeEscalation: true
+            runAsUser: 0
+          command:
+            - /bin/sh
+            - -c
+            - |
+              # Install su-exec to trigger setuid syscalls that Falco reports.
+              apk add --no-cache shadow 2>/dev/null || true
+              while true; do
+                su -s /bin/sh nobody -c 'id' || true
+                sleep 15
+              done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { cpu: 100m, memory: 64Mi }

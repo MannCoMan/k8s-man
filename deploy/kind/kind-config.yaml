@@ -1,0 +1,18 @@
+# kind cluster for k8s-mas demos.
+#
+# Three nodes so that node-level actions (cordon) are meaningful. Ingress is
+# not strictly required because the demo uses port-forward, but we expose 8080
+# anyway so curl-from-host works out of the box.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: k8s-mas
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+  - role: worker
+  - role: worker
+featureGates:
+  NetworkPolicy: true

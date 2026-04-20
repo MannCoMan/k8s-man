@@ -1,0 +1,16 @@
+apiVersion: v2
+name: k8s-mas
+description: >
+  Multi-agent system for detection, diagnosis, and safe auto-recovery
+  of information security incidents in Kubernetes clusters.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - security
+  - incident-response
+  - multi-agent
+  - kubernetes
+home: https://github.com/mirea/k8s-mas
+maintainers:
+  - name: MIREA / KB-14

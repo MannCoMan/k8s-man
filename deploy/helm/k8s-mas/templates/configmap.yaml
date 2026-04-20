@@ -1,0 +1,26 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "k8s-mas.labels" . | nindent 4 }}
+data:
+  K8S_MAS_NATS_URL: {{ .Values.config.nats_url | quote }}
+  K8S_MAS_LOG_LEVEL: {{ .Values.config.log_level | quote }}
+  K8S_MAS_METRICS_ADDR: {{ .Values.config.metrics_addr | quote }}
+  K8S_MAS_SUPERVISOR_ADDR: {{ .Values.config.supervisor_addr | quote }}
+  K8S_MAS_RUNTIME_SINK_ADDR: {{ .Values.config.runtime_sink_addr | quote }}
+  K8S_MAS_CORRELATION_WINDOW: {{ .Values.config.correlation_window | quote }}
+  K8S_MAS_PLAYBOOK_PATH: {{ .Values.config.playbook_path | quote }}
+  K8S_MAS_IN_CLUSTER: {{ .Values.config.in_cluster | quote }}
+  K8S_MAS_DRY_RUN: {{ .Values.config.dry_run | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-playbook
+  namespace: {{ .Release.Namespace }}
+  labels: {{ include "k8s-mas.labels" . | nindent 4 }}
+data:
+  playbook.yaml: |
+{{ .Values.playbook | indent 4 }}

@@ -1,0 +1,47 @@
+# Scenario 1: suspicious outbound connection.
+#
+# This pod simulates a compromised workload that tries to reach an unexpected
+# host every 10 seconds. The playbook rule "auto-quarantine-exfiltration"
+# will pick this up via the runtime observer (Falco or an injected alert)
+# and apply a deny-all NetworkPolicy to the pod.
+#
+# To inject a fake Falco alert without a real Falco install, use:
+#   scripts/inject-falco-alert.sh suspicious-outbound
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mas-demo
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: suspicious-outbound
+  namespace: mas-demo
+  labels:
+    app: suspicious-outbound
+    mas.mirea.ru/scenario: "1"
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: suspicious-outbound }
+  template:
+    metadata:
+      labels:
+        app: suspicious-outbound
+        mas.mirea.ru/scenario: "1"
+    spec:
+      containers:
+        - name: app
+          image: alpine:3.19
+          command:
+            - /bin/sh
+            - -c
+            - |
+              while true; do
+                # This is the behaviour the runtime observer flags.
+                wget -q -T 3 -O - http://example.invalid/beacon || true
+                sleep 10
+              done
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { cpu: 100m, memory: 64Mi }

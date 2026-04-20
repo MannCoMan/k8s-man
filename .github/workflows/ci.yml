@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: true
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "::error::gofmt issues in:"
+            echo "$out"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./... -race -count=1 -coverprofile=coverage.out
+
+      - name: coverage summary
+        run: go tool cover -func=coverage.out | tail -5
+
+  build:
+    runs-on: ubuntu-latest
+    needs: lint-test
+    strategy:
+      matrix:
+        bin: [supervisor, observer, correlator, diagnostician, policy-agent, executor]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: true
+
+      - name: build ${{ matrix.bin }}
+        run: |
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
+            -o bin/${{ matrix.bin }} ./cmd/${{ matrix.bin }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.bin }}
+          path: bin/${{ matrix.bin }}
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: lint-test
+    strategy:
+      matrix:
+        bin: [supervisor, observer, correlator, diagnostician, policy-agent, executor]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: build image ${{ matrix.bin }}
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          build-args: |
+            BIN=${{ matrix.bin }}
+          tags: k8s-mas/${{ matrix.bin }}:ci-${{ github.sha }}
+
+  helm-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install helm
+        uses: azure/setup-helm@v4
+      - name: lint
+        run: helm lint deploy/helm/k8s-mas
+      - name: template
+        run: helm template k8s-mas deploy/helm/k8s-mas > /tmp/rendered.yaml
+      - name: kubeval
+        uses: instrumenta/kubeval-action@master
+        with:
+          files: /tmp/rendered.yaml
+        continue-on-error: true   # kubeval sometimes flags known-valid CRDs

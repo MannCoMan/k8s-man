@@ -1,0 +1,9 @@
+bin/
+dist/
+coverage.out
+*.log
+.env
+.vscode/
+.idea/
+vendor/
+go.sum

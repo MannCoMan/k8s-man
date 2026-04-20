@@ -1,0 +1,186 @@
+{{/*
+Every agent is a Deployment built from the same image registry. Only the
+binary name and the RBAC changes from one agent to the next.
+*/}}
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-supervisor
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "k8s-mas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: supervisor
+spec:
+  replicas: {{ .Values.agents.supervisor.replicas }}
+  selector:
+    matchLabels:
+      {{ include "k8s-mas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: supervisor
+  template:
+    metadata:
+      labels:
+        {{ include "k8s-mas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: supervisor
+    spec:
+      containers:
+        - name: supervisor
+          image: {{ include "k8s-mas.image" (dict "registry" .Values.image.registry "binary" "supervisor" "tag" .Values.image.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom: {{ include "k8s-mas.envFrom" . | nindent 12 }}
+          resources: {{ toYaml .Values.agents.supervisor.resources | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-observer
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "k8s-mas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observer
+spec:
+  replicas: {{ .Values.agents.observer.replicas }}
+  selector:
+    matchLabels:
+      {{ include "k8s-mas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: observer
+  template:
+    metadata:
+      labels:
+        {{ include "k8s-mas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: observer
+    spec:
+      serviceAccountName: {{ include "k8s-mas.fullname" . }}-observer
+      containers:
+        - name: observer
+          image: {{ include "k8s-mas.image" (dict "registry" .Values.image.registry "binary" "observer" "tag" .Values.image.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: runtime
+              containerPort: 8081
+          envFrom: {{ include "k8s-mas.envFrom" . | nindent 12 }}
+          resources: {{ toYaml .Values.agents.observer.resources | nindent 12 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-correlator
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "k8s-mas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: correlator
+spec:
+  replicas: {{ .Values.agents.correlator.replicas }}
+  selector:
+    matchLabels:
+      {{ include "k8s-mas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: correlator
+  template:
+    metadata:
+      labels:
+        {{ include "k8s-mas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: correlator
+    spec:
+      containers:
+        - name: correlator
+          image: {{ include "k8s-mas.image" (dict "registry" .Values.image.registry "binary" "correlator" "tag" .Values.image.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom: {{ include "k8s-mas.envFrom" . | nindent 12 }}
+          resources: {{ toYaml .Values.agents.correlator.resources | nindent 12 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-diagnostician
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "k8s-mas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: diagnostician
+spec:
+  replicas: {{ .Values.agents.diagnostician.replicas }}
+  selector:
+    matchLabels:
+      {{ include "k8s-mas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: diagnostician
+  template:
+    metadata:
+      labels:
+        {{ include "k8s-mas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: diagnostician
+    spec:
+      containers:
+        - name: diagnostician
+          image: {{ include "k8s-mas.image" (dict "registry" .Values.image.registry "binary" "diagnostician" "tag" .Values.image.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom: {{ include "k8s-mas.envFrom" . | nindent 12 }}
+          resources: {{ toYaml .Values.agents.diagnostician.resources | nindent 12 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-policy-agent
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "k8s-mas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: policy-agent
+spec:
+  replicas: {{ .Values.agents.policyAgent.replicas }}
+  selector:
+    matchLabels:
+      {{ include "k8s-mas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: policy-agent
+  template:
+    metadata:
+      labels:
+        {{ include "k8s-mas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: policy-agent
+    spec:
+      containers:
+        - name: policy-agent
+          image: {{ include "k8s-mas.image" (dict "registry" .Values.image.registry "binary" "policy-agent" "tag" .Values.image.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom: {{ include "k8s-mas.envFrom" . | nindent 12 }}
+          resources: {{ toYaml .Values.agents.policyAgent.resources | nindent 12 }}
+          volumeMounts:
+            - name: playbook
+              mountPath: /etc/k8s-mas
+      volumes:
+        - name: playbook
+          configMap:
+            name: {{ include "k8s-mas.fullname" . }}-playbook
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "k8s-mas.fullname" . }}-executor
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{ include "k8s-mas.labels" . | nindent 4 }}
+    app.kubernetes.io/component: executor
+spec:
+  replicas: {{ .Values.agents.executor.replicas }}
+  selector:
+    matchLabels:
+      {{ include "k8s-mas.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: executor
+  template:
+    metadata:
+      labels:
+        {{ include "k8s-mas.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: executor
+    spec:
+      serviceAccountName: {{ include "k8s-mas.fullname" . }}-executor
+      containers:
+        - name: executor
+          image: {{ include "k8s-mas.image" (dict "registry" .Values.image.registry "binary" "executor" "tag" .Values.image.tag) }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom: {{ include "k8s-mas.envFrom" . | nindent 12 }}
+          resources: {{ toYaml .Values.agents.executor.resources | nindent 12 }}
